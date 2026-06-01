@@ -10,7 +10,9 @@ import '../../data/services/transaction_fake_service_impl.dart';
 import '../../data/services/transaction_storage_contract.dart';
 import '../../domain/usecase/get_all_%20transactions_use_case_impl.dart';
 import '../../domain/usecase/get_transaction_use_case_impl.dart';
+import '../../domain/usecase/update_transaction_use_case_impl.dart';
 import '../../ui/controller/home_page_controller.dart';
+import '../../ui/controller/theme_controller.dart';
 
 final injector = AutoInjector();
 
@@ -26,10 +28,11 @@ void setupDependencies() {
   injector.addSingleton(GetTransactionBayDateUseCaseImpl.new);
   injector.addSingleton(DeleteTransactionUseCaseImpl.new);
   injector.addSingleton(AddTransactionUseCaseImpl.new);
+  injector.addSingleton(UpdateTransactionUseCaseImpl.new);
   injector.addSingleton(TransactionFacadeUseCases.new);
-  
 
   // injector.addSingleton<LocalStorageContract>(FakeDbService.new);
   injector.addSingleton<HomePageController>(HomePageController.new);
+  injector.addSingleton<ThemeController>(ThemeController.new);
   injector.commit();
 }

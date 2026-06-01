@@ -1,11 +1,33 @@
 import 'package:financial_tracker/common/types/date_filter_type.dart';
 import 'package:financial_tracker/domain/usecase/use_case_facade.dart';
+import 'package:flutter/foundation.dart';
 import 'package:signals_flutter/signals_flutter.dart';
 
 import '../../common/errors/errors_classes.dart';
 import '../../common/patterns/command.dart';
 import '../../common/patterns/result.dart';
 import '../../domain/entity/transaction_entity.dart';
+
+/// Resumo financeiro de um mês — usado pelo gráfico de barras mensal.
+class MonthlySummary {
+  final DateTime month;
+  final double income;
+  final double expense;
+
+  const MonthlySummary({
+    required this.month,
+    this.income = 0,
+    this.expense = 0,
+  });
+
+  double get balance => income - expense;
+
+  MonthlySummary addIncome(double value) =>
+      MonthlySummary(month: month, income: income + value, expense: expense);
+
+  MonthlySummary addExpense(double value) =>
+      MonthlySummary(month: month, income: income, expense: expense + value);
+}
 
 class HomePageController {
   // HomePageController({required TransactionRepositoryContract repo})
@@ -20,6 +42,7 @@ class HomePageController {
     load = Command0(_loadTransactions);
     searchTransactionsByDate = Command2(_searchTransactionsByDate);
     saveTransaction = Command1(_saveTransaction);
+    updateTransaction = Command1(_updateTransaction);
     undoDelectedTransaction = Command1(_undoDelectedTransaction);
     deleteTransaction = Command1(_deleteTransaction);
     //loadSample = Command0<void, void>(_resetToSample);
@@ -27,14 +50,20 @@ class HomePageController {
       () =>
           _transactions.value
               .where((e) => e.type == TransactionType.income)
-              .toList(),
+              .where(_matchesCategory)
+              .where(_matchesSearch)
+              .toList()
+            ..sort((a, b) => b.date.compareTo(a.date)),
     );
 
     expenses = Computed(
       () =>
           _transactions.value
               .where((e) => e.type == TransactionType.expense)
-              .toList(),
+              .where(_matchesCategory)
+              .where(_matchesSearch)
+              .toList()
+            ..sort((a, b) => b.date.compareTo(a.date)),
     );
 
     totalIncome = Computed(
@@ -50,6 +79,10 @@ class HomePageController {
     );
 
     balance = Computed(() => totalIncome.value - totalExpense.value);
+
+    monthlySummaries = Computed(
+      () => _buildMonthlySummaries(_transactions.value),
+    );
   }
 
   //final TransactionRepositoryContract _repo;
@@ -60,6 +93,7 @@ class HomePageController {
   // commands
   late final Command0<List<TransactionEntity>, Failure> load;
   late final Command1<void, Failure, TransactionEntity> saveTransaction;
+  late final Command1<void, Failure, TransactionEntity> updateTransaction;
   late final Command1<void, Failure, TransactionEntity> undoDelectedTransaction;
   late final Command1<void, Failure, String> deleteTransaction;
   late final Command2<List<TransactionEntity>, Failure, DateTime, DateTime>
@@ -69,6 +103,34 @@ class HomePageController {
   // signals
   final Signal<List<TransactionEntity>> _transactions = Signal([]);
   final Signal<bool> _isFilterVisible = Signal(false);
+
+  // Filtro de categoria (null = todas as categorias)
+  final Signal<TransactionCategory?> _categoryFilter = Signal(null);
+  ReadonlySignal<TransactionCategory?> get categoryFilter => _categoryFilter;
+
+  void setCategoryFilter(TransactionCategory? category) {
+    _categoryFilter.value = category;
+  }
+
+  bool _matchesCategory(TransactionEntity t) {
+    final filter = _categoryFilter.value;
+    return filter == null || t.category == filter;
+  }
+
+  // Busca textual por título ou rótulo de categoria (case-insensitive)
+  final Signal<String> _searchQuery = Signal('');
+  ReadonlySignal<String> get searchQuery => _searchQuery;
+
+  void setSearchQuery(String query) {
+    _searchQuery.value = query;
+  }
+
+  bool _matchesSearch(TransactionEntity t) {
+    final query = _searchQuery.value.trim().toLowerCase();
+    if (query.isEmpty) return true;
+    return t.title.toLowerCase().contains(query) ||
+        t.category.label.toLowerCase().contains(query);
+  }
 
   // no signal, apenas variáveis de controle da tela
   TransactionEntity? _lastDeleted;
@@ -87,6 +149,26 @@ class HomePageController {
   late final Computed<double> totalIncome;
   late final Computed<double> totalExpense;
   late final Computed<double> balance;
+  late final Computed<List<MonthlySummary>> monthlySummaries;
+
+  // Agrega as transações por mês (ano+mês), em ordem cronológica, limitando
+  // aos 6 meses mais recentes para o gráfico de barras.
+  List<MonthlySummary> _buildMonthlySummaries(
+    List<TransactionEntity> transactions,
+  ) {
+    final Map<DateTime, MonthlySummary> byMonth = {};
+    for (final t in transactions) {
+      final key = DateTime(t.date.year, t.date.month);
+      final current = byMonth[key] ?? MonthlySummary(month: key);
+      byMonth[key] =
+          t.type == TransactionType.income
+              ? current.addIncome(t.amount)
+              : current.addExpense(t.amount);
+    }
+    final ordered =
+        byMonth.values.toList()..sort((a, b) => a.month.compareTo(b.month));
+    return ordered.length > 6 ? ordered.sublist(ordered.length - 6) : ordered;
+  }
 
   ReadonlySignal<List<TransactionEntity>> get transctions => _transactions;
   ReadonlySignal<bool> get isFilterVisible => _isFilterVisible;
@@ -111,7 +193,7 @@ class HomePageController {
       },
       onFailure: (_) {
         _transactions.value = [];
-        print('sem transações carregadas na consulta por data');
+        debugPrint('sem transações carregadas na consulta por data');
       },
     );
 
@@ -128,7 +210,7 @@ class HomePageController {
       onSuccess: (transactions) {
         _transactions.value = transactions;
       },
-      onFailure: (_) => print('sem transações carregadas'),
+      onFailure: (_) => debugPrint('sem transações carregadas'),
     );
 
     return result;
@@ -149,6 +231,24 @@ class HomePageController {
     return result;
   }
 
+  // Atualiza transação existente e substitui na lista pelo id
+  Future<Result<void, Failure>> _updateTransaction(
+    TransactionEntity transaction,
+  ) async {
+    final result = await _transactionsUseCases.updateTransaction.call((
+      transaction: transaction,
+    ));
+
+    if (result.isSuccess) {
+      _transactions.value =
+          _transactions.value
+              .map((e) => e.id == transaction.id ? transaction : e)
+              .toList();
+    }
+
+    return result;
+  }
+
   // Restaura transação excluída e atualiza signal
   Future<Result<void, Failure>> _undoDelectedTransaction(
     TransactionEntity transaction,
@@ -160,7 +260,6 @@ class HomePageController {
       final result = await _transactionsUseCases.addTransaction.call((
         transaction: last,
       ));
-
 
       if (result.isSuccess) {
         final list = [..._transactions.value];
@@ -195,7 +294,7 @@ class HomePageController {
                 .where((e) => e.id != id)
                 .toList(); // nova lista = nova referência
       },
-      onFailure: (failure) => print('Erro ao excluir transação: $failure'),
+      onFailure: (failure) => debugPrint('Erro ao excluir transação: $failure'),
     );
 
     return result;

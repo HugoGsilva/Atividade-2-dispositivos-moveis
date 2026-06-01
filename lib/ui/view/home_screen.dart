@@ -1,12 +1,16 @@
 import '../../common/config/dependencies.dart';
-import '../../common/types/date_filter_type.dart';
+import '../../common/theme/app_colors.dart';
+import '../../common/utils/category_visuals.dart';
 import '../../domain/entity/transaction_entity.dart';
 import 'package:financial_tracker/ui/controller/home_page_controller.dart';
+import 'package:financial_tracker/ui/controller/theme_controller.dart';
+import 'package:financial_tracker/ui/widget/balance_header.dart';
 import 'package:financial_tracker/ui/widget/date_filter_transactions.dart';
-import 'package:financial_tracker/ui/widget/summary_carousel.dart';
+import 'package:financial_tracker/ui/widget/insights_section.dart';
 import 'package:financial_tracker/ui/widget/transaction_sheet.dart';
-import 'package:financial_tracker/ui/widget/transaction_sheets_card.dart';
+import 'package:financial_tracker/ui/widget/transactions_list.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:signals_flutter/signals_flutter.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -18,257 +22,274 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   late HomePageController viewModelController;
-  bool _isFilterVisible = false;
+  late ThemeController themeController;
+  bool _isDateFilterVisible = false;
 
   @override
   void initState() {
     viewModelController = injector.get<HomePageController>();
+    themeController = injector.get<ThemeController>();
     viewModelController.load.execute();
     super.initState();
   }
 
-  void _toggleFilterVisibility() {
-    setState(() {
-      _isFilterVisible = !_isFilterVisible;
-    });
+  void _toggleDateFilter() {
+    setState(() => _isDateFilterVisible = !_isDateFilterVisible);
   }
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Controle Financeiro',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: colorScheme.primary,
-        foregroundColor: colorScheme.onPrimary,
-        elevation: 0,
-        actions: [
-          Watch((context) {
-            final isVisible = viewModelController.isFilterVisible.value;
-            return IconButton(
-              icon: Icon(isVisible ? Icons.filter_list_off : Icons.filter_list),
-              tooltip: isVisible ? 'Ocultar filtros' : 'Mostrar filtros',
-              onPressed: viewModelController.toggleFilterVisibility,
-            );
-          }),
-          // IconButton(
-          //   icon: Icon(
-          //     _isFilterVisible ? Icons.filter_list_off : Icons.filter_list,
-          //   ),
-          //   onPressed: _toggleFilterVisibility,
-          //   tooltip: _isFilterVisible ? 'Ocultar Filtros' : 'Mostrar Filtros',
-          // ),
-          IconButton(
-            icon: const Icon(Icons.receipt_long),
-            onPressed: () {},
-            tooltip: 'Visualizar todas as transações',
-          ),
-        ],
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _showAddChooser,
+        icon: const Icon(Icons.add),
+        label: const Text('Adicionar'),
       ),
       body: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            const SizedBox(height: 8),
+          children: [
+            // Cabeçalho hero com saldo
             Watch((context) {
-              final income = viewModelController.totalIncome.value;
-              final expense = viewModelController.totalExpense.value;
-              return SummaryCarousel(
-                totalIncome: income,
-                totalExpense: expense,
-              );
-            }),
-            // SummaryCarousel(totalIncome: 4500.00, totalExpense: 1500.00),
-            // Anima do DataFilterTransactions
-            // a animação será aplicada na altura do container
-            // se _isFilterVisible falso, não tem conteudo para ser mostrado
-            Watch((context) {
-              final isVisible = viewModelController.isFilterVisible.value;
-              return AnimatedContainer(
-                duration: const Duration(milliseconds: 300),
-                height:
-                    isVisible
-                        ? null
-                        : 0, // se true altura é automática o conteudo, se false altura é 0
-                child:
-                    isVisible
-                        ? DateFilterTransactions(
-                          filtro: (
-                            type: viewModelController.filterType,
-                            startDate: viewModelController.startDate,
-                            endDate: viewModelController.endDate,
-                          ),
-                          onFilterChanged: (startDate, endDate) {
-                            viewModelController.searchTransactionsByDate
-                                .execute(startDate!, endDate!);
-                          },
-                          onUpdateFilter: (type, startDate, endDate) {
-                            viewModelController.setFiltersParams(
-                              type,
-                              startDate,
-                              endDate,
-                            );
-                          },
-                          onAllTransactionsFiltered: () {
-                            viewModelController.load.execute();
-                          },
-                          onTapHideFilter: _toggleFilterVisibility,
-                        )
-                        : const SizedBox.shrink(), // criar um espaço vazio
-              );
-            }),
-            // AnimatedContainer(
-            //   duration: const Duration(milliseconds: 300),
-            //   height:
-            //       _isFilterVisible
-            //           ? null
-            //           : 0, // se true altura é automática o conteudo, se false altura é 0
-            //   child:
-            //       _isFilterVisible
-            //           ? DateFilterTransactions(
-            //             currentFilter: DateFilterType.all,
-            //             onFilterChanged: (_, _, type) {},
-            //             onTapHideFilter: _toggleFilterVisibility,
-            //           )
-            //           : const SizedBox.shrink(), // criar um espaço vazio
-            // ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  // Add Income button
-                  Expanded(
-                    child: _buildActionButton(
-                      context,
-                      TransactionType.income,
-                      Icons.add_circle,
-                      colorScheme.primary,
-                      //() {},
-                      () => _showIncomeSheet(context),
+              return BalanceHeader(
+                totalIncome: viewModelController.totalIncome.value,
+                totalExpense: viewModelController.totalExpense.value,
+                isDark: themeController.isDark(
+                  MediaQuery.platformBrightnessOf(context),
+                ),
+                onToggleTheme:
+                    () => themeController.toggle(
+                      MediaQuery.platformBrightnessOf(context),
                     ),
-                  ),
-                  const SizedBox(width: 16),
-                  // Add Expense button
-                  Expanded(
-                    child: _buildActionButton(
-                      context,
-                      TransactionType.expense,
-                      Icons.remove_circle,
-                      colorScheme.secondary,
-                      () => _showExpenseSheet(context),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            // Transactions card widget with Income and Expense tabs
+              );
+            }).animate().fadeIn(duration: 400.ms).slideY(begin: -0.05, end: 0),
+
+            const SizedBox(height: 20),
+            _buildSearchBar(context),
+            _buildDateFilter(),
+
+            const SizedBox(height: 20),
+            _sectionTitle(context, 'Análise', Icons.insights),
+            const SizedBox(height: 12),
             Watch((context) {
-              //final transactions = viewModelController.transctions.value;
-              final incomes = viewModelController.incomes.value;
-              final expenses = viewModelController.expenses.value;
-              return TransactionCardSheets(
-                incomeTransactions: incomes,
-                expenseTransactions: expenses,
-                onDelete: (id) {
-                  viewModelController.deleteTransaction.execute(id);
-                },
+              return InsightsSection(
+                totalIncome: viewModelController.totalIncome.value,
+                totalExpense: viewModelController.totalExpense.value,
+                monthlySummaries: viewModelController.monthlySummaries.value,
+              );
+            }).animate().fadeIn(duration: 400.ms, delay: 100.ms),
+
+            const SizedBox(height: 24),
+            _sectionTitle(context, 'Transações', Icons.receipt_long),
+            const SizedBox(height: 4),
+            Watch((context) {
+              return TransactionsList(
+                incomeTransactions: viewModelController.incomes.value,
+                expenseTransactions: viewModelController.expenses.value,
+                onDelete:
+                    (id) => viewModelController.deleteTransaction.execute(id),
+                onEdit: (transaction) => _showEditSheet(context, transaction),
                 undoDelete: viewModelController.undoDelectedTransaction,
                 scaffoldContext: context,
               );
-            }),
+            }).animate().fadeIn(duration: 400.ms, delay: 150.ms),
 
-            // TransactionCardSheets(
-            //   incomeTransactions: [
-            //     TransactionEntity(
-            //       title: 'teste',
-            //       amount: 1200.00,
-            //       date: DateTime.now(),
-            //       type: TransactionType.income,
-            //     ),
-            //     TransactionEntity(
-            //       title: 'teste',
-            //       amount: 1200.00,
-            //       date: DateTime.now(),
-            //       type: TransactionType.income,
-            //     ),
-            //     TransactionEntity(
-            //       title: 'teste',
-            //       amount: 1200.00,
-            //       date: DateTime.now(),
-            //       type: TransactionType.income,
-            //     ),
-            //     TransactionEntity(
-            //       title: 'teste',
-            //       amount: 1200.00,
-            //       date: DateTime.now(),
-            //       type: TransactionType.income,
-            //     ),
-            //   ],
-            //   expenseTransactions: [],
-            //   onDelete: (id) {},
-            // ),
-            const SizedBox(height: 32),
+            const SizedBox(height: 96),
           ],
         ),
       ),
     );
   }
 
-  /// Constrói botões para receitas e despesas
-  Widget _buildActionButton(
-    BuildContext context,
-    TransactionType transactionType,
-    IconData icon,
-    Color color,
-    VoidCallback onPressed,
-  ) {
-    return ElevatedButton.icon(
-      icon: Icon(icon, color: Colors.white),
-      label: Text(transactionType.namePlural),
-      onPressed: onPressed,
-      style: ElevatedButton.styleFrom(
-        backgroundColor: color,
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+  Widget _sectionTitle(BuildContext context, String title, IconData icon) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: colorScheme.primary),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  /// Show income transaction sheet
-  void _showIncomeSheet(BuildContext context) {
-    //final transactionProvider = Provider.of<TransactionProvider>(context, listen: false);
-
-    TransactionSheet.show(
-      context: context,
-      type: TransactionType.income,
-      submitCommand: viewModelController.saveTransaction,
-      // onSubmit: (newTransaction) {
-      //   viewModelController.saveTransaction.execute(newTransaction);
-      // },
-      // onSubmit: (title, amount, date) {
-      //   transactionProvider.addIncome(title, amount, date);
-      // },
+  Widget _buildSearchBar(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  onChanged: viewModelController.setSearchQuery,
+                  decoration: const InputDecoration(
+                    hintText: 'Buscar por descrição ou categoria',
+                    prefixIcon: Icon(Icons.search),
+                    isDense: true,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton.filledTonal(
+                onPressed: _toggleDateFilter,
+                tooltip: 'Filtrar por período',
+                icon: Icon(
+                  _isDateFilterVisible ? Icons.event_busy : Icons.date_range,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 38,
+            child: Watch((context) {
+              final selected = viewModelController.categoryFilter.value;
+              return ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: FilterChip(
+                      label: const Text('Todas'),
+                      selected: selected == null,
+                      onSelected:
+                          (_) => viewModelController.setCategoryFilter(null),
+                    ),
+                  ),
+                  ...TransactionCategory.values.map(
+                    (category) => Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: FilterChip(
+                        avatar: Icon(category.icon, size: 18),
+                        label: Text(category.label),
+                        selected: selected == category,
+                        onSelected:
+                            (isSelected) =>
+                                viewModelController.setCategoryFilter(
+                                  isSelected ? category : null,
+                                ),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            }),
+          ),
+        ],
+      ),
     );
   }
 
-  /// Show expense transaction sheet
-  void _showExpenseSheet(BuildContext context) {
-    //final transactionProvider = Provider.of<TransactionProvider>(context, listen: false);
+  Widget _buildDateFilter() {
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 300),
+      child:
+          _isDateFilterVisible
+              ? DateFilterTransactions(
+                filtro: (
+                  type: viewModelController.filterType,
+                  startDate: viewModelController.startDate,
+                  endDate: viewModelController.endDate,
+                ),
+                onFilterChanged: (startDate, endDate) {
+                  viewModelController.searchTransactionsByDate.execute(
+                    startDate!,
+                    endDate!,
+                  );
+                },
+                onUpdateFilter: (type, startDate, endDate) {
+                  viewModelController.setFiltersParams(
+                    type,
+                    startDate,
+                    endDate,
+                  );
+                },
+                onAllTransactionsFiltered: () {
+                  viewModelController.load.execute();
+                },
+                onTapHideFilter: _toggleDateFilter,
+              )
+              : const SizedBox.shrink(),
+    );
+  }
 
+  /// Abre um seletor para escolher o tipo da nova transação.
+  void _showAddChooser() {
+    final colorScheme = Theme.of(context).colorScheme;
+    showModalBottomSheet(
+      context: context,
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 8),
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: colorScheme.outlineVariant,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 12),
+              ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: AppColors.income.withValues(alpha: 0.15),
+                  child: const Icon(Icons.south_west, color: AppColors.income),
+                ),
+                title: const Text('Nova receita'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _showAddSheet(TransactionType.income);
+                },
+              ),
+              ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: AppColors.expense.withValues(alpha: 0.15),
+                  child: const Icon(Icons.north_east, color: AppColors.expense),
+                ),
+                title: const Text('Nova despesa'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _showAddSheet(TransactionType.expense);
+                },
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  void _showAddSheet(TransactionType type) {
     TransactionSheet.show(
       context: context,
-      type: TransactionType.expense,
+      type: type,
       submitCommand: viewModelController.saveTransaction,
-      // onSubmit: (newTransaction) {
-      //   viewModelController.saveTransaction.execute(newTransaction);
-      // },
-      // onSubmit: (title, amount, date) {
-      //   transactionProvider.addExpense(title, amount, date);
-      // },
+    );
+  }
+
+  /// Abre o sheet em modo edição para a transação informada.
+  void _showEditSheet(BuildContext context, TransactionEntity transaction) {
+    TransactionSheet.show(
+      context: context,
+      type: transaction.type,
+      submitCommand: viewModelController.updateTransaction,
+      initial: transaction,
     );
   }
 }

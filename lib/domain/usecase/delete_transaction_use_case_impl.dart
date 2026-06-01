@@ -7,10 +7,9 @@ import 'use_case_contract.dart';
 
 typedef DeleteTransactionParams = ({@required String id});
 
-class DeleteTransactionUseCaseImpl implements IUseCaseContract<
-    Result<void, Failure>,
-    DeleteTransactionParams> {
-
+class DeleteTransactionUseCaseImpl
+    implements
+        IUseCaseContract<Result<void, Failure>, DeleteTransactionParams> {
   final TransactionRepositoryContract repo;
 
   DeleteTransactionUseCaseImpl(this.repo);

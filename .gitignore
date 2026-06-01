@@ -1,3 +1,7 @@
+# Codex/agent local state
+.codex_flutter_appdata/
+.codex_flutter_localappdata/
+
 # Miscellaneous
 *.class
 *.log

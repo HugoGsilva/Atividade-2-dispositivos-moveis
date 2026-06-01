@@ -8,10 +8,12 @@ import 'use_case_contract.dart';
 
 typedef GetTransactionParams = ({@required String id});
 
-class GetTransactionUseCaseImpl implements IUseCaseContract<
-    Result<TransactionEntity, Failure>,
-    GetTransactionParams> {
-
+class GetTransactionUseCaseImpl
+    implements
+        IUseCaseContract<
+          Result<TransactionEntity, Failure>,
+          GetTransactionParams
+        > {
   final TransactionRepositoryContract repo;
 
   GetTransactionUseCaseImpl(this.repo);

@@ -6,13 +6,16 @@ import 'result.dart';
 
 /// Define o tipo de função assíncrona sem argumentos,
 /// que retorna um resultado genérico (sucesso ou erro).
-typedef CommandAction0<Success, Error> = Future<Result<Success, Error>> Function();
+typedef CommandAction0<Success, Error> =
+    Future<Result<Success, Error>> Function();
 
 /// Define o tipo de função assíncrona com um argumento do tipo A.
-typedef CommandAction1<Success, Error, A> = Future<Result<Success, Error>> Function(A);
+typedef CommandAction1<Success, Error, A> =
+    Future<Result<Success, Error>> Function(A);
 
 /// Define o tipo de função assíncrona com 2 argumentos do tipo A1 e A2.
-typedef CommandAction2<Success, Error, A1, A2> = Future<Result<Success, Error>> Function(A1,A2);
+typedef CommandAction2<Success, Error, A1, A2> =
+    Future<Result<Success, Error>> Function(A1, A2);
 
 /// Classe base que executa ações assíncronas e permite reagir às mudanças.
 /// Usa sinais para notificar a interface automaticamente.
@@ -44,7 +47,8 @@ abstract class Command<Success, Error> {
   ReadonlySignal<bool> get runningSignal => _running.readonly();
 
   // Retorna o sinal somente leitura do resultado
-  ReadonlySignal<Result<Success, Error>?> get resultSignal => _result.readonly();
+  ReadonlySignal<Result<Success, Error>?> get resultSignal =>
+      _result.readonly();
 
   /// Limpa o resultado anterior
   void clearResult() {
@@ -53,11 +57,13 @@ abstract class Command<Success, Error> {
 
   /// Executa uma função assíncrona (ação)
   /// Atualiza o estado antes, durante e depois da execução
-  Future<void> _execute(Future<Result<Success, Error>> Function() action) async {
+  Future<void> _execute(
+    Future<Result<Success, Error>> Function() action,
+  ) async {
     if (_running.value) return; // evita execução duplicada
 
     _running.value = true; // indica que está rodando
-    _result.value = null;  // limpa resultado anterior
+    _result.value = null; // limpa resultado anterior
 
     _result.value = await action(); // executa a ação
 

@@ -11,7 +11,9 @@ class GetAllTransactionsUseCaseImpl
   GetAllTransactionsUseCaseImpl(this.repo);
 
   @override
-  Future<Result<List<TransactionEntity>, Failure>> call([() params = const ()]) {
+  Future<Result<List<TransactionEntity>, Failure>> call([
+    () params = const (),
+  ]) {
     return repo.getAllTransacions();
   }
 }

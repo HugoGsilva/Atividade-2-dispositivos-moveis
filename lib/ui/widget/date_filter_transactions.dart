@@ -19,7 +19,7 @@ class DateFilterTransactions extends StatefulWidget {
   /// Callback for when the filter is hidden
   final VoidCallback? onTapHideFilter;
 
-final ({DateFilterType type, DateTime? startDate, DateTime? endDate}) filtro;
+  final ({DateFilterType type, DateTime? startDate, DateTime? endDate}) filtro;
 
   const DateFilterTransactions({
     super.key,
@@ -97,17 +97,6 @@ class _DateFilterWidgetState extends State<DateFilterTransactions> {
       initialDateRange: safeRange,
       firstDate: DateTime(2020),
       lastDate: DateTime.now().add(const Duration(days: 1)),
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: ColorScheme.light(
-              primary: Theme.of(context).colorScheme.primary,
-              onPrimary: Colors.white,
-            ),
-          ),
-          child: child!,
-        );
-      },
     );
 
     if (pickedDateRange != null) {

@@ -1,5 +1,6 @@
 import 'package:financial_tracker/common/errors/errors_classes.dart';
 import 'package:financial_tracker/common/patterns/command.dart';
+import 'package:financial_tracker/common/theme/app_colors.dart';
 import 'package:financial_tracker/domain/entity/transaction_entity.dart';
 import 'package:flutter/material.dart';
 
@@ -14,6 +15,9 @@ class TransactionSheet extends StatelessWidget {
   /// e o resultado da execução
   final Command1<void, Failure, TransactionEntity> submitCommand;
 
+  /// Transação a editar. `null` = criação de nova transação.
+  final TransactionEntity? initial;
+
   /// Função callback quando a transação é submetida
   // final Function(TransactionEntity newTransaction) onSubmit;
 
@@ -22,7 +26,10 @@ class TransactionSheet extends StatelessWidget {
     required this.type,
     // required this.onSubmit,
     required this.submitCommand,
+    this.initial,
   });
+
+  bool get isEditing => initial != null;
 
   /// Método auxiliar para exibir o bottom sheet como um modal
   static Future<void> show({
@@ -30,6 +37,7 @@ class TransactionSheet extends StatelessWidget {
     required TransactionType type,
     // required Function(TransactionEntity newTransaction) onSubmit,
     required Command1<void, Failure, TransactionEntity> submitCommand,
+    TransactionEntity? initial,
   }) async {
     return showModalBottomSheet(
       context: context,
@@ -40,6 +48,7 @@ class TransactionSheet extends StatelessWidget {
             type: type,
             // onSubmit: onSubmit,
             submitCommand: submitCommand,
+            initial: initial,
           ),
     );
   }
@@ -49,88 +58,94 @@ class TransactionSheet extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isIncome = type == TransactionType.income;
-    final color = isIncome ? colorScheme.primary : colorScheme.secondary;
+    final color = isIncome ? AppColors.income : AppColors.expense;
     final formTitle = type.nameSingular; // Retorna 'Receita' ou 'Despesa'
 
-    // Altura disponível para o bottom sheet (75% da altura da tela)
-    final availableHeight = MediaQuery.of(context).size.height * 0.75;
+    // Altura máxima do bottom sheet (90% da tela); o conteúdo se ajusta.
+    final maxHeight = MediaQuery.of(context).size.height * 0.9;
 
     return Container(
-      height: availableHeight,
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       decoration: BoxDecoration(
         color: theme.scaffoldBackgroundColor,
         borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(24),
-          topRight: Radius.circular(24),
+          topLeft: Radius.circular(28),
+          topRight: Radius.circular(28),
         ),
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Cabeçalho e "alça" do sheet
-          Container(
-            decoration: BoxDecoration(
-              color: color,
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(24),
-                topRight: Radius.circular(24),
+          // Alça de arraste
+          Center(
+            child: Container(
+              margin: const EdgeInsets.only(top: 12),
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: colorScheme.outlineVariant,
+                borderRadius: BorderRadius.circular(2),
               ),
             ),
-            child: Column(
+          ),
+
+          // Cabeçalho: badge do ícone + título/subtítulo + fechar
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
+            child: Row(
               children: [
-                // Alça para indicar que o sheet pode ser arrastado
                 Container(
-                  margin: const EdgeInsets.symmetric(vertical: 12),
-                  width: 40,
-                  height: 4,
+                  padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: colorScheme.onPrimary.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(2),
+                    color: color.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Icon(
+                    isIncome ? Icons.south_west : Icons.north_east,
+                    color: color,
                   ),
                 ),
-
-                // Título do cabeçalho
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 16.0),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(
-                        isIncome ? Icons.trending_up : Icons.trending_down,
-                        color: colorScheme.onPrimary,
-                      ),
-                      const SizedBox(width: 8),
                       Text(
-                        'Adicionar $formTitle',
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          color: colorScheme.onPrimary,
-                          fontWeight: FontWeight.bold,
+                        isEditing ? 'Editar $formTitle' : 'Nova $formTitle',
+                        style: theme.textTheme.titleLarge,
+                      ),
+                      Text(
+                        isEditing
+                            ? 'Atualize os dados abaixo'
+                            : 'Preencha os dados abaixo',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.outline,
                         ),
                       ),
                     ],
                   ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close),
+                  tooltip: 'Fechar',
                 ),
               ],
             ),
           ),
 
           // Formulário para inserir a transação
-          Expanded(
+          Flexible(
             child: SingleChildScrollView(
-              child: Padding(
-                padding: EdgeInsets.only(
-                  // Aplica um padding inferior para evitar que o teclado cubra os campos
-                  bottom: MediaQuery.of(context).viewInsets.bottom,
-                ),
-                child: TransactionForm(
-                  type: type,
-                  color: color,
-                  submitCommand: submitCommand,
-                  // onSubmit: (newTransaction) {
-                  //   onSubmit(newTransaction);
-                  //   Navigator.pop(context); // Fecha o bottom sheet
-                  // },
-                ),
+              child: TransactionForm(
+                type: type,
+                color: color,
+                submitCommand: submitCommand,
+                initial: initial,
               ),
             ),
           ),

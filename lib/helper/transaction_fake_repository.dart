@@ -81,12 +81,22 @@ class TransactionFakeRepository {
     return jsonEncode(filteredTransactions.map((e) => e.toMap()).toList());
   }
 
-  // Future<bool> updateData(String studentJson) async {
-  //   try {
-  //     student = StudentInfoEntity.fromJson(studentJson);
-  //     return true;
-  //   } catch (e) {
-  //     throw APIFailureOnSave('erro ao salvar: ${e.toString()}');
-  //   }
-  // }
+  Future<void> updateData(String transactionJson) async {
+    await Future.delayed(const Duration(milliseconds: 500));
+
+    if (transactionJson.isEmpty) {
+      throw InvalidData(MessagesError.recordInvalidFormat);
+    }
+
+    final updated = TransactionEntity.fromMap(jsonDecode(transactionJson));
+    final index = transactions.indexWhere(
+      (element) => element.id == updated.id,
+    );
+
+    if (index == -1) {
+      throw RecordNotFound(MessagesError.recordNotFound);
+    }
+
+    transactions[index] = updated;
+  }
 }

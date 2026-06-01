@@ -33,4 +33,10 @@ abstract class Formatter {
   static String formatTime(DateTime time) {
     return DateFormat('HH:mm', 'pt_BR').format(time);
   }
+
+  /// Format a DateTime as a compact month label for charts
+  /// Format: MMM/yy (e.g., mai/26)
+  static String formatMonth(DateTime date) {
+    return DateFormat('MMM/yy', 'pt_BR').format(date);
+  }
 }
